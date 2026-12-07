@@ -89,6 +89,26 @@ flags.DEFINE_integer('actor_freeze_steps', 50000, 'Online env steps before actor
 flags.DEFINE_float('residual_reg', 0.03, 'L2 penalty on the residual (in units of the bound), summed over the chunk (residual).')
 
 
+def load_shard_demos(prior_flags, spec, ob_dim, action_dim):
+    """The successful episodes of every downloaded training shard of the prior's dataset (priors trained with
+    `--dataset_root`/`--num_shards` instead of a single `--dataset_path`)."""
+    import glob
+
+    import ocbench
+
+    _, backend, _, _ = ocbench.parse_env_spec(prior_flags['env_name'])
+    name = prior_flags['env_name'].replace('-cpu-', '-')
+    root = os.path.expanduser(prior_flags.get('dataset_root') or '~/.cache/ocbench/datasets')
+    paths = sorted(p for p in glob.glob(os.path.join(root, '*', name, '*.npz')) if not p.endswith('-val.npz'))
+    if prior_flags.get('num_shards'):
+        paths = paths[: prior_flags['num_shards']]
+    assert paths, f'No shards of {name} under {root}.'
+    parts = [load_segment_file(p, spec, True, ob_dim, action_dim) for p in paths]
+    out = {k: np.concatenate([d[k] for d in parts]) for k in parts[0] if k != 'observation_interval'}
+    out['observation_interval'] = parts[0]['observation_interval']
+    return out
+
+
 def main(_):
     import flax
     import gymnasium
@@ -147,7 +167,10 @@ def main(_):
     )
 
     # The prior's demonstrations (with the shaped reward) and the online buffer, sampled as chunk transitions.
-    demos = load_segment_file(prior_flags['dataset_path'], spec, True, ob_dim, action_dim, prior_flags['max_episodes'])
+    if prior_flags.get('dataset_path'):
+        demos = load_segment_file(prior_flags['dataset_path'], spec, True, ob_dim, action_dim, prior_flags['max_episodes'])
+    else:
+        demos = load_shard_demos(prior_flags, spec, ob_dim, action_dim)
     demos['actions'] = action_normalizer.normalize(demos['actions'])
     # Every demonstration is a successful episode that terminates on its last step (the segment loader does not keep
     # rewards or masks).

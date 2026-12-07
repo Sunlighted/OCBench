@@ -176,7 +176,7 @@ def main(_):
                 ax.axvline(fg, color='green', ls='--', lw=1)
             ax.legend(loc='upper right', fontsize=7)
         title = f'{k}: success at step {ep["success_step"]}' if ep['success_step'] >= 0 else f'{k}: no success'
-        fig.suptitle(f'{title}, first grasp at {fg} (green), standard limit 1250 (red), chunks every {chunk_len} steps')
+        fig.suptitle(f'{title}, first grasp at {fg} (green), standard limit {FLAGS.standard_limit} (red), chunks every {chunk_len} steps')
         fig.tight_layout()
         fig.savefig(os.path.join(FLAGS.out_dir, name + '.png'), dpi=90)
         plt.close(fig)
